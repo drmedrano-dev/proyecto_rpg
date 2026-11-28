@@ -21,3 +21,7 @@ HP_BAR_BG = (80, 80, 80)
 
 # Minimum Damage
 MIN_DAMAGE = 1
+
+# UI Panel Positions (x, y)
+ENEMY_PANEL_POS = (40, 40)
+PLAYER_PANEL_POS = (460, 290)
