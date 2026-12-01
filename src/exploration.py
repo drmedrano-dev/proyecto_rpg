@@ -1,5 +1,5 @@
 import pygame
-from config import SCREEN_WIDTH, SCREEN_HEIGHT, TILE_SIZE, WHITE, BLACK, BG_COLOR
+from config import TILE_SIZE, WHITE, BLACK, BG_COLOR
 
 FLOOR = 0
 WALL = 1
@@ -37,11 +37,27 @@ class WorldMap:
         self.player = player
         self.status_message = "Explora el mapa (WASD o Flechas)"
         self.encounter_triggered = False
+        self._font = None
+
+    def _get_font(self):
+        if self._font is None and pygame.font.get_init():
+            self._font = pygame.font.SysFont(None, 22)
+        elif self._font is None:
+            pygame.font.init()
+            self._font = pygame.font.SysFont(None, 22)
+        return self._font
 
     def is_walkable(self, col: int, row: int) -> bool:
         if row < 0 or row >= self.rows or col < 0 or col >= self.cols:
             return False
         return self.tiles[row][col] != WALL
+
+    def consume_encounter(self) -> bool:
+        """Devuelve True si hubo un encuentro pendiente y reinicia la bandera."""
+        if self.encounter_triggered:
+            self.encounter_triggered = False
+            return True
+        return False
 
     def move(self, dx: int, dy: int) -> None:
         target_col = self.grid_x + dx
@@ -101,3 +117,10 @@ class WorldMap:
             TILE_SIZE - 8,
         )
         pygame.draw.rect(screen, WHITE, player_rect)
+
+        font = self._get_font()
+        hud_bg = pygame.Rect(8, 8, 360, 28)
+        pygame.draw.rect(screen, BLACK, hud_bg)
+        pygame.draw.rect(screen, WHITE, hud_bg, 1)
+        text_surf = font.render(self.status_message, True, WHITE)
+        screen.blit(text_surf, (14, 14))
