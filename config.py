@@ -56,3 +56,9 @@ HP_BAR_BG = (80, 80, 80)
 # UI Panel Positions (x, y)
 ENEMY_PANEL_POS = (40, 40)
 PLAYER_PANEL_POS = (460, 290)
+
+# ==============================================================================
+# src/database.py Constants
+# ==============================================================================
+# SQLite database file name (stored in the project root)
+DATABASE_FILENAME = "juego.db"
