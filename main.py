@@ -89,8 +89,9 @@ class Game:
                     self.render_exploration()
                 elif self.game_state == STATE_COMBAT:
                     self.handle_combat_events(events)
-                    self.update_combat()
-                    self.render_combat()
+                    if self.game_state == STATE_COMBAT and self.combat is not None:
+                        self.update_combat()
+                        self.render_combat()
 
                 pygame.display.flip()
                 self.clock.tick(FPS)
@@ -219,6 +220,9 @@ class Game:
             return
 
         for event in events:
+            if self.combat is None:
+                break
+
             if event.type != pygame.KEYDOWN:
                 continue
 
