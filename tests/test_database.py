@@ -63,6 +63,28 @@ class DatabaseTests(unittest.TestCase):
             self.db.connection.execute(
                 "INSERT INTO enemy_templates (name, level, max_hp, attack, defense) "
                 "VALUES ('Bad', 0, 10, 1, 1)")
+            
+    def _insert_player_row(self, **overrides) -> None:
+        row = dict(name="Hero", level=1, xp=0, max_hp=50, hp=50,
+                   attack=10, defense=3, speed=10)
+        row.update(overrides)
+        self.db.connection.execute(
+            "INSERT INTO player_save (id, name, level, xp, max_hp, hp, attack, defense, speed) "
+            "VALUES (1, :name, :level, :xp, :max_hp, :hp, :attack, :defense, :speed)", row)
+
+    def test_player_save_rejects_invalid_stats(self) -> None:
+        invalid_cases = [
+            {"level": 0}, {"xp": -1}, {"max_hp": 0}, {"hp": -1},
+            {"hp": 51}, {"attack": -1}, {"defense": -1},
+        ]
+        for overrides in invalid_cases:
+            with self.subTest(overrides=overrides):
+                with self.assertRaises(sqlite3.IntegrityError):
+                    self._insert_player_row(**overrides)
+
+    def test_player_save_accepts_dead_player(self) -> None:
+        self._insert_player_row(hp=0)
+        self.assertEqual(self.db.load_player().hp, 0)
 
 
 if __name__ == "__main__":
