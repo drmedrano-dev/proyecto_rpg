@@ -17,6 +17,28 @@ WHITE = (255, 255, 255)
 BLACK = (0, 0, 0)
 BG_COLOR = (30, 30, 30)
 
+# Default player for a new game
+DEFAULT_PLAYER_NAME = "Hero"
+DEFAULT_PLAYER_LEVEL = 1
+DEFAULT_PLAYER_MAX_HP = 50
+DEFAULT_PLAYER_ATTACK = 10
+DEFAULT_PLAYER_DEFENSE = 3
+
+# Starter inventory (not persisted)
+STARTER_POTION_NAME = "Potion"
+STARTER_POTION_HEAL = 20
+STARTER_POTION_QUANTITY = 3
+
+# Main menu labels
+MENU_NEW_GAME = "New Game"
+MENU_CONTINUE = "Continue"
+MENU_QUIT = "Quit"
+
+# Combat action labels (no Run / flee)
+COMBAT_ATTACK = "Attack"
+COMBAT_ITEM = "Item"
+COMBAT_BACK = "Back"
+
 
 # ==============================================================================
 # src/entities.py Constants
