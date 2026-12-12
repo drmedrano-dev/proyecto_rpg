@@ -50,15 +50,15 @@ class Database:
                 xp_reward INTEGER NOT NULL DEFAULT 20 CHECK (xp_reward >= 0)
             );
             CREATE TABLE IF NOT EXISTS player_save (
-                id INTEGER PRIMARY KEY CHECK (id = 1),
-                name  TEXT NOT NULL,
-                level INTEGER NOT NULL,
-                xp INTEGER NOT NULL,
-                max_hp INTEGER NOT NULL,
-                hp INTEGER NOT NULL,
-                attack INTEGER NOT NULL,
-                defense INTEGER NOT NULL,
-                speed INTEGER NOT NULL
+                id      INTEGER PRIMARY KEY CHECK (id = 1),
+                name    TEXT    NOT NULL,
+                level   INTEGER NOT NULL CHECK (level >= 1),
+                xp      INTEGER NOT NULL CHECK (xp >= 0),
+                max_hp  INTEGER NOT NULL CHECK (max_hp > 0),
+                hp      INTEGER NOT NULL CHECK (hp >= 0 AND hp <= max_hp),
+                attack  INTEGER NOT NULL CHECK (attack >= 0),
+                defense INTEGER NOT NULL CHECK (defense >= 0),
+                speed   INTEGER NOT NULL
             );
         """)
         self.connection.commit()
