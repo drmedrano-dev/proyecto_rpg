@@ -54,6 +54,27 @@ class CreatureTests(unittest.TestCase):
         self.hero.apply_status("sleep")
         self.assertFalse(self.slime.has_status("sleep"))
 
+    def test_negative_heal_rejected(self) -> None:
+        self.hero.take_damage(10)
+        with self.assertRaises(ValueError):
+            self.hero.heal(-5)
+        self.assertEqual(self.hero.hp, 40)
+
+    def test_invalid_stats_rejected(self) -> None:
+        invalid_cases = [
+            dict(level=0), dict(max_hp=0), dict(max_hp=-5),
+            dict(attack=-1), dict(defense=-1),
+        ]
+        base = dict(name="X", level=1, max_hp=10, attack=1, defense=1)
+        for overrides in invalid_cases:
+            with self.subTest(overrides=overrides):
+                with self.assertRaises(ValueError):
+                    Creature(**{**base, **overrides})
+
+    def test_zero_attack_and_defense_allowed(self) -> None:
+        creature = Creature("Dummy", 1, 10, 0, 0)
+        self.assertEqual((creature.attack, creature.defense), (0, 0))
+
 
 class PlayerTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -102,6 +123,12 @@ class EnemyTests(unittest.TestCase):
         player, enemy = Player("Hero", 1, 50, 10, 3), Enemy("Slime", 1, 20, 5, 1)
         player.gain_xp(enemy.xp_reward)
         self.assertEqual(player.xp, 20)
+
+    def test_subclasses_inherit_validation(self) -> None:
+        with self.assertRaises(ValueError):
+            Player("Bad", 0, 10, 1, 1)
+        with self.assertRaises(ValueError):
+            Enemy("Bad", 1, 0, 1, 1)
 
 
 if __name__ == "__main__":
