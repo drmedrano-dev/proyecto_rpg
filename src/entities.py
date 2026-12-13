@@ -18,7 +18,18 @@ class Creature:
             defense: Defense stat used to reduce damage received.
             sprite: Optional pre-loaded image. Drawing is handled by ui.py.
             speed: Determines turn order in combat (higher acts first).
+        
+        Raises: 
+          ValueError: if level < 1, max_hp <= 0, attack < 0 or defense < 0.
         """
+        if level < 1:
+            raise ValueError("level must be at least 1")
+        if max_hp <= 0:
+            raise ValueError("max_hp must be a positive")
+        if attack < 0:
+            raise ValueError("attack must be a non-negative")
+        if defense < 0:
+            raise ValueError("defense must be a non-negative")
         self.name = name
         self.level = level
         self.max_hp = max_hp
@@ -40,7 +51,13 @@ class Creature:
         self.hp = max(0, self.hp - amount)
 
     def heal(self, amount: int) -> None:
-        """Increase hp by amount, never going above max_hp."""
+        """Increase hp by amount, never going above max_hp.
+        
+        Raises:
+           ValueError: if amount is negative.
+        """
+        if amount < 0:
+            raise ValueError("amount must be non-negative")
         self.hp = min(self.max_hp, self.hp + amount)
 
     def attack_target(self, target: "Creature") -> int:
