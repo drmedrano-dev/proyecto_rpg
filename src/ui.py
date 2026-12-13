@@ -28,8 +28,8 @@ MENU_WIDTH = 240
 LINE_HEIGHT = 28
 
 SPRITE_SIZE = (128, 128)
-ENEMY_SPRITE_POS = (525, 115)
-PLAYER_SPRITE_POS = (125, 255)
+ENEMY_SPRITE_POS = (520, 130)
+PLAYER_SPRITE_POS = (120, 275)
 
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 MAPS_DIR = ASSETS_DIR / "maps"
@@ -101,22 +101,22 @@ class UIRenderer:
         draw_hp_bar(surface, x, y, hp, max_hp)
 
     def draw_battle_background(self, surface, enemy=None):
-        """Draw an enemy-themed battle background from assets/maps/, falling back to BG_COLOR."""
+        """Draw an enemy-themed battle background above the dialogue/menu area."""
+        surface.fill(BG_COLOR)
+        bg_size = (SCREEN_WIDTH, SCREEN_HEIGHT - BOX_HEIGHT - BOX_MARGIN)
         bg_surface = None
         if enemy is not None and getattr(enemy, "name", None):
             slug = enemy.name.strip().lower()
             for ext in (".jpeg", ".jpg", ".png"):
                 candidate = MAPS_DIR / f"{slug}_background{ext}"
                 bg_surface = self._load_image(
-                    candidate, self._bg_cache, surface.get_size(), alpha=False
+                    candidate, self._bg_cache, bg_size, alpha=False
                 )
                 if bg_surface is not None:
                     break
         if bg_surface is not None:
             surface.blit(bg_surface, (0, 0))
-        else:
-            surface.fill(BG_COLOR)
-
+            
     def draw_creature_sprite(self, surface, pos, creature, size=SPRITE_SIZE, is_player=False):
         """Draw a creature's sprite at pos, with a clean fallback if no image is found."""
         sprite_surface = None
