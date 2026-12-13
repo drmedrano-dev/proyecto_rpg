@@ -99,7 +99,33 @@ class UIRendererTests(unittest.TestCase):
 
         single_long_word = "X" * 120
         self.renderer.draw_dialogue_box(self.surface, single_long_word)
+    def test_draw_battle_background_with_real_asset_and_fallback(self) -> None:
+        slime = Enemy("Slime", 1, 20, 5, 1)
+        unknown = Enemy("UnknownBoss", 5, 60, 10, 5)
+        self.renderer.draw_battle_background(self.surface, slime)
+        self.renderer.draw_battle_background(self.surface, unknown)
+        self.renderer.draw_battle_background(self.surface, None)
 
+    def test_draw_creature_sprite_with_surface_and_missing_fallback(self) -> None:
+        custom_sprite = pygame.Surface((64, 64))
+        custom_sprite.fill((255, 0, 0))
+        player = Player("Hero", 6, 50, 12, 5, sprite=custom_sprite)
+        unknown = Enemy("UnknownCreature", 3, 30, 8, 2, sprite=None)
+
+        self.renderer.draw_creature_sprite(self.surface, (100, 200), player, is_player=True)
+        self.assertEqual(self.surface.get_at((100, 200))[:3], (255, 0, 0))
+        self.renderer.draw_creature_sprite(self.surface, (450, 100), unknown)
+
+    def test_draw_combat_scene_renders_full_screen(self) -> None:
+        from types import SimpleNamespace
+
+        combat = SimpleNamespace(
+            player=Player("Hero", 2, 50, 10, 3),
+            enemy=Enemy("Goblin", 2, 35, 8, 3),
+            message="Goblin appeared!",
+        )
+        self.renderer.draw_combat_scene(self.surface, combat, ["Attack", "Item"], 0, show_menu=True)
+        self.renderer.draw_combat_scene(self.surface, combat, [], 0, show_menu=False)
 
 if __name__ == "__main__":
     unittest.main()
