@@ -1,7 +1,20 @@
-import unittest
+"""Unit tests for src/ui.py (stdlib unittest, no extra dependencies).
 
-from config import HP_BAR_WIDTH
-from src.ui import fill_width
+Run from the project root:  python -m unittest discover -s tests -v
+"""
+import unittest
+import pygame
+
+from config import (
+    SCREEN_WIDTH,
+    SCREEN_HEIGHT,
+    HP_BAR_WIDTH,
+    HP_BAR_BG,
+    HP_HIGH,
+    HP_LOW,
+)
+from src.entities import Player, Enemy
+from src.ui import UIRenderer, fill_width, draw_hp_bar
 
 
 class TestFillWidth(unittest.TestCase):
@@ -25,6 +38,67 @@ class TestFillWidth(unittest.TestCase):
 
     def test_negative_max_hp_gives_empty_bar(self):
         self.assertEqual(fill_width(10, -5), 0)
+
+
+class UIRendererTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        pygame.font.init()
+
+    def setUp(self) -> None:
+        self.surface = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
+        self.renderer = UIRenderer()
+
+    def test_draw_hp_bar_uses_high_low_and_bg_colors(self) -> None:
+        draw_hp_bar(self.surface, 10, 10, 80, 100)
+        self.assertEqual(self.surface.get_at((10, 10))[:3], tuple(HP_HIGH[:3]))
+
+        draw_hp_bar(self.surface, 10, 40, 20, 100)
+        self.assertEqual(self.surface.get_at((10, 40))[:3], tuple(HP_LOW[:3]))
+
+        draw_hp_bar(self.surface, 10, 70, 0, 100)
+        self.assertEqual(self.surface.get_at((10, 70))[:3], tuple(HP_BAR_BG[:3]))
+
+    def test_draw_creature_panel_for_player_and_enemy(self) -> None:
+        player = Player("Aquin", 6, 50, 12, 5)
+        enemy = Enemy("Flamito", 5, 40, 10, 4)
+
+        self.renderer.draw_creature_panel(self.surface, (20, 20), enemy)
+        self.renderer.draw_creature_panel(self.surface, (500, 300), player)
+
+    def test_draw_creature_panel_handles_long_name_and_zero_hp(self) -> None:
+        long_name_creature = Enemy(
+            "SuperLongCreatureNameThatExceedsPanelWidth", 99, 100, 20, 10
+        )
+        long_name_creature.take_damage(100)
+
+        self.renderer.draw_creature_panel(self.surface, (20, 20), long_name_creature)
+
+    def test_draw_battle_menu_normal_and_empty_options(self) -> None:
+        self.renderer.draw_battle_menu(self.surface, ["Attack", "Item", "Run"], 1)
+        self.renderer.draw_battle_menu(self.surface, [], 0)
+
+    def test_wrap_text_splits_long_message_within_max_width(self) -> None:
+        max_width = 200
+        long_message = (
+            "A wild Flamito appeared in the tall grass! "
+            "What should Aquin do on this critical turn?"
+        )
+        lines = self.renderer._wrap_text(long_message, max_width)
+
+        self.assertGreater(len(lines), 1)
+        for line in lines:
+            self.assertLessEqual(self.renderer.font.size(line)[0], max_width)
+
+    def test_draw_dialogue_box_handles_empty_none_and_very_long_messages(self) -> None:
+        self.renderer.draw_dialogue_box(self.surface, "")
+        self.renderer.draw_dialogue_box(self.surface, None)
+
+        huge_message = " ".join(["Battle"] * 60)
+        self.renderer.draw_dialogue_box(self.surface, huge_message)
+
+        single_long_word = "X" * 120
+        self.renderer.draw_dialogue_box(self.surface, single_long_word)
 
 
 if __name__ == "__main__":
