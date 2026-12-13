@@ -116,7 +116,7 @@ class UIRenderer:
                     break
         if bg_surface is not None:
             surface.blit(bg_surface, (0, 0))
-            
+
     def draw_creature_sprite(self, surface, pos, creature, size=SPRITE_SIZE, is_player=False):
         """Draw a creature's sprite at pos, with a clean fallback if no image is found."""
         sprite_surface = None
@@ -141,7 +141,7 @@ class UIRenderer:
             else:
                 if slug:
                     candidates.append(ENEMIES_DIR / f"{slug}.png")
-                candidates.append(CHARACTERS_DIR / "player.png")
+                
 
             for candidate in candidates:
                 sprite_surface = self._load_image(candidate, self._sprite_cache, size)
