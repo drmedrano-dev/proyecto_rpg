@@ -7,8 +7,6 @@ from config import (
     SCREEN_HEIGHT,
     FPS,
     BG_COLOR,
-    ENEMY_PANEL_POS,
-    PLAYER_PANEL_POS,
     DEFAULT_PLAYER_NAME,
     DEFAULT_PLAYER_LEVEL,
     DEFAULT_PLAYER_MAX_HP,
@@ -321,16 +319,20 @@ class Game:
 
     def render_combat(self) -> None:
         assert self.combat is not None
-        self.screen.fill(BG_COLOR)
-        self.ui.draw_creature_panel(self.screen, ENEMY_PANEL_POS, self.combat.enemy)
-        self.ui.draw_creature_panel(self.screen, PLAYER_PANEL_POS, self.combat.player)
-        self.ui.draw_dialogue_box(self.screen, self.combat.message)
-        if not self.awaiting_battle_end and not self.combat.battle_over:
-            options = self._current_combat_options()
-            index = self.combat_index if options else 0
-            if options:
-                index = min(index, len(options) - 1)
-            self.ui.draw_battle_menu(self.screen, options, index)
+
+        show_menu = (
+            not self.awaiting_battle_end
+            and not self.combat.battle_over
+        )
+        options = self._current_combat_options() if show_menu else []
+
+        self.ui.draw_combat_scene(
+            self.screen,
+            self.combat,
+            options,
+            self.combat_index,
+            show_menu=show_menu,
+        )
 
     # ------------------------------------------------------------------ quit
     def _quit_game(self) -> None:
