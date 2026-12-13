@@ -63,6 +63,11 @@ MIN_DAMAGE = 1
 # src/exploration.py Constants
 # ==============================================================================
 # Agrega aquí constantes compartidas de mapa o navegación
+# Player Sprite Animation
+PLAYER_SPRITESHEET_PATH = "assets/sprites/characters/playerspritesheet.png"
+PLAYER_FRAME_SIZE = 32
+PLAYER_ANIMATION_FRAME_DURATION = 75
+PLAYER_MOVE_DURATION = 300
 
 
 # ==============================================================================
