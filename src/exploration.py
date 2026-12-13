@@ -1,11 +1,40 @@
+"""World map rendering, movement, and exploration encounters."""
+
 import pygame
-from config import TILE_SIZE, WHITE, BLACK, BG_COLOR
+
+from config import (
+    TILE_SIZE,
+    WHITE,
+    BLACK,
+    BG_COLOR,
+    PLAYER_SPRITESHEET_PATH,
+    PLAYER_FRAME_SIZE,
+    PLAYER_ANIMATION_FRAME_DURATION,
+    PLAYER_MOVE_DURATION,
+)
+
 
 FLOOR = 0
 WALL = 1
 ENCOUNTER = 2
 
-# 18 filas x 25 columnas (18 * 32 = 576px, 25 * 32 = 800px)
+TILESET_PATH = "assets/maps/tiles.png"
+
+DIRECTION_ROWS = {
+    "down": 0,
+    "up": 1,
+    "left": 2,
+    "right": 3,
+}
+
+FALLBACK_TILE_COLORS = {
+    FLOOR: (68, 112, 67),
+    WALL: (57, 63, 74),
+    ENCOUNTER: (34, 83, 43),
+}
+
+
+# The original map layout is preserved.
 DEFAULT_MAP = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 1],
@@ -29,98 +58,248 @@ DEFAULT_MAP = [
 
 
 class WorldMap:
+    """Manage the exploration map while keeping movement grid-based."""
+
     def __init__(self, tiles=None, start_pos=(1, 1), player=None):
-        self.tiles = [row[:] for row in (tiles if tiles is not None else DEFAULT_MAP)]
+        source_map = DEFAULT_MAP if tiles is None else tiles
+        self.tiles = [row[:] for row in source_map]
         self.rows = len(self.tiles)
-        self.cols = len(self.tiles[0]) if self.rows > 0 else 0
+        self.cols = len(self.tiles[0]) if self.rows else 0
+
         self.grid_x, self.grid_y = start_pos
         self.player = player
-        self.status_message = "Explora el mapa (WASD o Flechas)"
+        self.status_message = "Explorando"
         self.encounter_triggered = False
+        self._pending_encounter = False
         self._font = None
 
+        self._facing = "down"
+        self._animation_frame = 0
+        self._is_moving = False
+
+        self._visual_x = self.grid_x * TILE_SIZE
+        self._visual_y = self.grid_y * TILE_SIZE
+        self._move_start_x = self._visual_x
+        self._move_start_y = self._visual_y
+        self._move_target_x = self._visual_x
+        self._move_target_y = self._visual_y
+        self._move_started_at = 0
+
+        self._move_duration = max(1, PLAYER_MOVE_DURATION)
+        self._animation_frame_duration = max(1, PLAYER_ANIMATION_FRAME_DURATION)
+        self._frame_size = PLAYER_FRAME_SIZE
+
+        self._tileset = self._load_tileset()
+        self._tile_source_rects = {
+            FLOOR: pygame.Rect(0, 0, TILE_SIZE, TILE_SIZE),
+            WALL: pygame.Rect(TILE_SIZE, 0, TILE_SIZE, TILE_SIZE),
+            ENCOUNTER: pygame.Rect(TILE_SIZE * 2, 0, TILE_SIZE, TILE_SIZE),
+        }
+        self._player_frames = self._load_player_frames()
+
+    def _load_tileset(self):
+        """Load the three-tile image, falling back to colored tiles if absent."""
+        try:
+            image = pygame.image.load(TILESET_PATH)
+            if pygame.display.get_surface() is not None:
+                image = image.convert_alpha()
+
+            required_width = TILE_SIZE * 3
+            if image.get_width() < required_width or image.get_height() < TILE_SIZE:
+                return None
+            return image
+        except (pygame.error, FileNotFoundError, OSError):
+            return None
+
+    def _load_player_frames(self):
+        """Split the 4x4 player sheet into directional animation frames."""
+        try:
+            sheet = pygame.image.load(PLAYER_SPRITESHEET_PATH)
+            if pygame.display.get_surface() is not None:
+                sheet = sheet.convert_alpha()
+
+            frame_size = self._frame_size
+            if frame_size <= 0:
+                return {}
+
+            columns = sheet.get_width() // frame_size
+            rows = sheet.get_height() // frame_size
+            if columns < 4 or rows < 4:
+                return {}
+
+            frames = {}
+            for direction, row in DIRECTION_ROWS.items():
+                frames[direction] = []
+                for column in range(4):
+                    frame_rect = pygame.Rect(
+                        column * frame_size,
+                        row * frame_size,
+                        frame_size,
+                        frame_size,
+                    )
+                    frames[direction].append(sheet.subsurface(frame_rect).copy())
+            return frames
+        except (pygame.error, FileNotFoundError, OSError):
+            return {}
+
     def _get_font(self):
-        if self._font is None and pygame.font.get_init():
-            self._font = pygame.font.SysFont(None, 22)
-        elif self._font is None:
-            pygame.font.init()
+        if self._font is None:
+            if not pygame.font.get_init():
+                pygame.font.init()
             self._font = pygame.font.SysFont(None, 22)
         return self._font
 
-    def is_walkable(self, col: int, row: int) -> bool:
-        if row < 0 or row >= self.rows or col < 0 or col >= self.cols:
+    def is_walkable(self, col, row):
+        """Return whether a map coordinate can be entered."""
+        if row < 0 or row >= self.rows:
+            return False
+        if col < 0 or col >= len(self.tiles[row]):
             return False
         return self.tiles[row][col] != WALL
 
-    def consume_encounter(self) -> bool:
-        """Devuelve True si hubo un encuentro pendiente y reinicia la bandera."""
-        if self.encounter_triggered:
-            self.encounter_triggered = False
-            return True
-        return False
+    def consume_encounter(self):
+        """Return and clear an encounter that has finished its movement step."""
+        if not self.encounter_triggered:
+            return False
 
-    def move(self, dx: int, dy: int) -> None:
-        target_col = self.grid_x + dx
-        target_row = self.grid_y + dy
-        if not self.is_walkable(target_col, target_row):
+        self.encounter_triggered = False
+        return True
+
+    def _direction_from_delta(self, dx, dy):
+        if dx > 0:
+            return "right"
+        if dx < 0:
+            return "left"
+        if dy > 0:
+            return "down"
+        return "up"
+
+    def move(self, dx, dy):
+        """Start a one-tile movement without changing collision semantics."""
+        if self._is_moving or abs(dx) + abs(dy) != 1:
+            return False
+
+        self._facing = self._direction_from_delta(dx, dy)
+        target_x = self.grid_x + dx
+        target_y = self.grid_y + dy
+
+        if not self.is_walkable(target_x, target_y):
             self.status_message = "Camino bloqueado"
+            return False
+
+        self._move_start_x = self._visual_x
+        self._move_start_y = self._visual_y
+        self._move_target_x = target_x * TILE_SIZE
+        self._move_target_y = target_y * TILE_SIZE
+        self._move_started_at = pygame.time.get_ticks()
+        self._is_moving = True
+        self._animation_frame = 0
+
+        # Grid coordinates update immediately for collision and encounter checks.
+        self.grid_x = target_x
+        self.grid_y = target_y
+        self._pending_encounter = self.tiles[target_y][target_x] == ENCOUNTER
+        self.status_message = "Moviéndote"
+        return True
+
+    def handle_events(self, events):
+        """Handle one-tile movement from keyboard events."""
+        for event in events:
+            if event.type != pygame.KEYDOWN:
+                continue
+
+            if event.key in (pygame.K_UP, pygame.K_w):
+                self.move(0, -1)
+            elif event.key in (pygame.K_DOWN, pygame.K_s):
+                self.move(0, 1)
+            elif event.key in (pygame.K_LEFT, pygame.K_a):
+                self.move(-1, 0)
+            elif event.key in (pygame.K_RIGHT, pygame.K_d):
+                self.move(1, 0)
+
+    def update(self):
+        """Update smooth movement and trigger encounters after the step ends."""
+        if not self._is_moving:
             return
 
-        self.grid_x = target_col
-        self.grid_y = target_row
-        current_tile = self.tiles[self.grid_y][self.grid_x]
+        now = pygame.time.get_ticks()
+        elapsed = max(0, now - self._move_started_at)
+        progress = min(1.0, elapsed / self._move_duration)
 
-        if current_tile == ENCOUNTER:
-            self.encounter_triggered = True
-            self.status_message = "Zona de encuentro detectada"
-        else:
-            self.encounter_triggered = False
-            self.status_message = f"Posicion: ({self.grid_x}, {self.grid_y})"
+        self._visual_x = self._move_start_x + (
+            self._move_target_x - self._move_start_x
+        ) * progress
+        self._visual_y = self._move_start_y + (
+            self._move_target_y - self._move_start_y
+        ) * progress
 
-    def handle_events(self, events) -> None:
-        for event in events:
-            if event.type == pygame.KEYDOWN:
-                if event.key in (pygame.K_UP, pygame.K_w):
-                    self.move(0, -1)
-                elif event.key in (pygame.K_DOWN, pygame.K_s):
-                    self.move(0, 1)
-                elif event.key in (pygame.K_LEFT, pygame.K_a):
-                    self.move(-1, 0)
-                elif event.key in (pygame.K_RIGHT, pygame.K_d):
-                    self.move(1, 0)
+        frame_count = len(self._player_frames.get(self._facing, []))
+        if frame_count:
+            self._animation_frame = (
+                elapsed // self._animation_frame_duration
+            ) % frame_count
 
-    def update(self) -> None:
-        pass
+        if progress >= 1.0:
+            self._visual_x = self._move_target_x
+            self._visual_y = self._move_target_y
+            self._is_moving = False
+            self._animation_frame = 0
 
-    def render(self, screen: pygame.Surface) -> None:
-        screen.fill(BG_COLOR)
+            if self._pending_encounter:
+                self.encounter_triggered = True
+                self.status_message = "¡Encuentro!"
+                self._pending_encounter = False
+            else:
+                self.status_message = "Explorando"
 
-        for row in range(self.rows):
-            for col in range(self.cols):
-                tile = self.tiles[row][col]
-                rect = pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+    def _draw_tile(self, screen, tile_type, x, y):
+        source_rect = self._tile_source_rects.get(tile_type)
+        if self._tileset is not None and source_rect is not None:
+            screen.blit(self._tileset, (x, y), source_rect)
+            return
 
-                if tile == WALL:
-                    color = (70, 75, 90)
-                elif tile == ENCOUNTER:
-                    color = (60, 140, 85)
-                else:
-                    color = (45, 45, 52)
+        color = FALLBACK_TILE_COLORS.get(tile_type, FALLBACK_TILE_COLORS[FLOOR])
+        pygame.draw.rect(screen, color, (x, y, TILE_SIZE, TILE_SIZE))
+        pygame.draw.rect(screen, BLACK, (x, y, TILE_SIZE, TILE_SIZE), 1)
 
-                pygame.draw.rect(screen, color, rect)
-                pygame.draw.rect(screen, BLACK, rect, 1)
+    def _draw_player(self, screen):
+        direction_frames = self._player_frames.get(self._facing, [])
+        if direction_frames:
+            frame = direction_frames[self._animation_frame % len(direction_frames)]
+            screen.blit(frame, (round(self._visual_x), round(self._visual_y)))
+            return
 
-        player_rect = pygame.Rect(
-            self.grid_x * TILE_SIZE + 4,
-            self.grid_y * TILE_SIZE + 4,
+        fallback_rect = pygame.Rect(
+            round(self._visual_x) + 4,
+            round(self._visual_y) + 4,
             TILE_SIZE - 8,
             TILE_SIZE - 8,
         )
-        pygame.draw.rect(screen, WHITE, player_rect)
+        pygame.draw.rect(screen, WHITE, fallback_rect)
 
+    def _draw_hud(self, screen):
         font = self._get_font()
-        hud_bg = pygame.Rect(8, 8, 360, 28)
-        pygame.draw.rect(screen, BLACK, hud_bg)
-        pygame.draw.rect(screen, WHITE, hud_bg, 1)
-        text_surf = font.render(self.status_message, True, WHITE)
-        screen.blit(text_surf, (14, 14))
+        movement_text = f"X: {self.grid_x}  Y: {self.grid_y}"
+        if self.status_message:
+            movement_text += f"  |  {self.status_message}"
+
+        text_surface = font.render(movement_text, True, WHITE)
+        panel_width = min(screen.get_width() - 16, text_surface.get_width() + 16)
+        panel_height = max(28, text_surface.get_height() + 10)
+        panel = pygame.Surface((panel_width, panel_height), pygame.SRCALPHA)
+        panel.fill((0, 0, 0, 175))
+        screen.blit(panel, (8, 8))
+        screen.blit(text_surface, (16, 12))
+
+    def render(self, screen):
+        """Draw the map, animated player, and coordinate/status HUD."""
+        screen.fill(BG_COLOR)
+
+        for row_index, row in enumerate(self.tiles):
+            for col_index, tile_type in enumerate(row):
+                pixel_x = col_index * TILE_SIZE
+                pixel_y = row_index * TILE_SIZE
+                self._draw_tile(screen, tile_type, pixel_x, pixel_y)
+
+        self._draw_player(screen)
+        self._draw_hud(screen)
